@@ -69,7 +69,6 @@ try {
             exit;
         }
 
-        // Pastikan playlist milik user yang sedang login
         $ownerCheck = $pdo->prepare("SELECT playlist_name FROM playlists WHERE id_playlist = ? AND id_user = ?");
         $ownerCheck->execute([$id_playlist, $id_user]);
         $playlist = $ownerCheck->fetch(PDO::FETCH_ASSOC);
@@ -79,7 +78,6 @@ try {
             exit;
         }
 
-        // Cek apakah lagu sudah ada di playlist tersebut
         $dupCheck = $pdo->prepare("SELECT COUNT(*) FROM playlist_songs WHERE id_playlist = ? AND id_song = ?");
         $dupCheck->execute([$id_playlist, $id_song]);
 
@@ -98,7 +96,7 @@ try {
         exit;
     }
 
-    // 4. Ambil Daftar Lagu dalam Satu Koleksi
+    // 4. Ambil Daftar Lagu dalam Satu Koleksi Milik Sendiri
     if ($action === 'get_playlist_songs') {
         $id_playlist = (int) ($_GET['id_playlist'] ?? 0);
         $stmt = $pdo->prepare("
@@ -116,7 +114,7 @@ try {
         exit;
     }
 
-    // 5. Hapus Koleksi / Playlist (Tabel playlists & playlist_songs)
+    // 5. Hapus Koleksi / Playlist
     if ($action === 'delete_playlist') {
         $id_playlist = (int) ($_POST['id_playlist'] ?? 0);
         if ($id_playlist <= 0) {
@@ -143,7 +141,7 @@ try {
         exit;
     }
 
-    // 6. Hapus Lagu Tertentu dari Dalam Koleksi (Tabel playlist_songs)
+    // 6. Hapus Lagu Tertentu dari Dalam Koleksi
     if ($action === 'remove_from_playlist') {
         $id_playlist = (int) ($_POST['id_playlist'] ?? 0);
         $id_song     = (int) ($_POST['id_song'] ?? 0);
@@ -168,6 +166,42 @@ try {
         echo json_encode([
             'status' => 'success',
             'message' => "Lagu dihapus dari koleksi \"{$playlist['playlist_name']}\" 🗑️"
+        ]);
+        exit;
+    }
+
+    // 7. Ambil Data Playlist yang Dibagikan (Bisa diakses lintas pengguna via link share)
+    if ($action === 'get_shared_playlist') {
+        $id_playlist = (int) ($_GET['id_playlist'] ?? 0);
+        $stmtPl = $pdo->prepare("
+            SELECT p.*, u.username AS creator_name
+            FROM playlists p
+            INNER JOIN users u ON p.id_user = u.id_user
+            WHERE p.id_playlist = ?
+        ");
+        $stmtPl->execute([$id_playlist]);
+        $playlist = $stmtPl->fetch(PDO::FETCH_ASSOC);
+
+        if (!$playlist) {
+            echo json_encode(['status' => 'error', 'message' => 'Playlist yang dibagikan tidak ditemukan atau sudah dihapus.']);
+            exit;
+        }
+
+        $stmtSongs = $pdo->prepare("
+            SELECT s.*
+            FROM songs s
+            INNER JOIN playlist_songs ps ON s.id_song = ps.id_song
+            WHERE ps.id_playlist = ?
+            ORDER BY ps.added_at DESC
+        ");
+        $stmtSongs->execute([$id_playlist]);
+        $songs = $stmtSongs->fetchAll(PDO::FETCH_ASSOC);
+
+        echo json_encode([
+            'status'   => 'success',
+            'playlist' => $playlist,
+            'is_owner' => ((int)$playlist['id_user'] === $id_user),
+            'songs'    => $songs
         ]);
         exit;
     }

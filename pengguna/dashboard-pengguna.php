@@ -11,6 +11,10 @@ if (!isset($_SESSION['user_id'])) {
 $idUser   = (int) $_SESSION['user_id'];
 $userName = $_SESSION['username'] ?? "Pengguna Spotifake";
 
+// Tangkap parameter share dari URL jika ada
+$sharedSongId     = isset($_GET['share_song']) ? (int) $_GET['share_song'] : 0;
+$sharedPlaylistId = isset($_GET['share_playlist']) ? (int) $_GET['share_playlist'] : 0;
+
 // Logika sapaan waktu otomatis
 date_default_timezone_set('Asia/Jakarta');
 $jam = date('H');
@@ -26,7 +30,7 @@ if ($jam >= 5 && $jam < 11) {
 
 $pageTitle = "Spotifake - Web Audio Player";
 
-// Cover default bernuansa synthwave (karena tabel songs SDD tidak menyimpan kolom cover)
+// Cover default bernuansa synthwave
 $defaultCovers = [
     "https://images.unsplash.com/photo-1509198397868-475647b2a1e5?q=80&w=400&auto=format&fit=crop",
     "https://images.unsplash.com/photo-1459749411175-04bf5292ceea?q=80&w=400&auto=format&fit=crop",
@@ -40,7 +44,7 @@ $defaultCovers = [
     "https://images.unsplash.com/photo-1514525253161-7a46d19cd819?q=80&w=400&auto=format&fit=crop"
 ];
 
-// 1. Ambil SELURUH 41 lagu dari tabel songs
+// 1. Ambil SELURUH lagu dari tabel songs
 $stmtAllSongs = $pdo->query("SELECT * FROM songs ORDER BY title ASC");
 $dbAllSongs = $stmtAllSongs->fetchAll(PDO::FETCH_ASSOC);
 $totalSongsCount = count($dbAllSongs);
@@ -132,21 +136,26 @@ $topRecommendations = [
     <link rel="stylesheet" href="../assets/css/pengguna/dashboard-pengguna.css">
 
     <style>
-        /* Tombol aksi kecil di kartu lagu untuk Simpan ke Koleksi */
         .track-card {
             position: relative;
         }
 
-        .btn-add-playlist-card {
+        .card-action-group {
             position: absolute;
             top: 14px;
             right: 14px;
             z-index: 5;
+            display: flex;
+            gap: 6px;
+        }
+
+        .btn-add-playlist-card,
+        .btn-share-card {
             width: 32px;
             height: 32px;
             border-radius: 50%;
             border: 1px solid rgba(255, 255, 255, 0.2);
-            background: rgba(15, 23, 42, 0.8);
+            background: rgba(15, 23, 42, 0.85);
             color: #38bdf8;
             display: flex;
             align-items: center;
@@ -154,7 +163,8 @@ $topRecommendations = [
             transition: all 0.2s ease;
         }
 
-        .btn-add-playlist-card:hover {
+        .btn-add-playlist-card:hover,
+        .btn-share-card:hover {
             background: #0ea5e9;
             color: #fff;
             transform: scale(1.1);
@@ -163,6 +173,11 @@ $topRecommendations = [
         .playlist-link.active-playlist {
             color: #38bdf8 !important;
             font-weight: 700;
+        }
+
+        .shared-highlight {
+            border: 2px solid #38bdf8 !important;
+            box-shadow: 0 0 22px rgba(56, 189, 248, 0.45);
         }
     </style>
 </head>
@@ -225,12 +240,20 @@ $topRecommendations = [
                                 data-desc="<?= htmlspecialchars($pl['description'] ?? ''); ?>">
                                 <i class="bi bi-music-note-list me-2 text-info"></i><?= htmlspecialchars($pl['playlist_name']); ?>
                             </a>
-                            <button type="button" class="btn btn-sm text-danger p-0 border-0 ms-2 delete-playlist-btn"
-                                data-id="<?= $pl['id_playlist']; ?>"
-                                data-name="<?= htmlspecialchars($pl['playlist_name']); ?>"
-                                title="Hapus Koleksi">
-                                <i class="bi bi-trash"></i>
-                            </button>
+                            <div class="d-flex align-items-center gap-2 ms-2">
+                                <button type="button" class="btn btn-sm text-info p-0 border-0 share-playlist-btn"
+                                    data-id="<?= $pl['id_playlist']; ?>"
+                                    data-name="<?= htmlspecialchars($pl['playlist_name']); ?>"
+                                    title="Bagikan Koleksi">
+                                    <i class="bi bi-share"></i>
+                                </button>
+                                <button type="button" class="btn btn-sm text-danger p-0 border-0 delete-playlist-btn"
+                                    data-id="<?= $pl['id_playlist']; ?>"
+                                    data-name="<?= htmlspecialchars($pl['playlist_name']); ?>"
+                                    title="Hapus Koleksi">
+                                    <i class="bi bi-trash"></i>
+                                </button>
+                            </div>
                         </li>
                     <?php endforeach; ?>
                 <?php else: ?>
@@ -257,7 +280,7 @@ $topRecommendations = [
                     </div>
                 </div>
 
-                <!-- Dropdown Akun (Tanpa Pengaturan) -->
+                <!-- Dropdown Akun -->
                 <div class="topbar-right">
                     <div class="user-profile dropdown">
                         <div data-bs-toggle="dropdown" aria-expanded="false" style="cursor: pointer; display: flex; align-items: center; gap: 0.5rem;">
@@ -321,20 +344,23 @@ $topRecommendations = [
                     </div>
                 </section>
 
-                <!-- SECTION DINAMIS: Isi Koleksi / Playlist Terpilih (Muncul saat playlist di sidebar diklik) -->
+                <!-- SECTION DINAMIS: Isi Koleksi / Playlist Terpilih -->
                 <section class="dashboard-section d-none" id="detail-koleksi">
                     <div class="section-header-row">
                         <div>
-                            <span class="section-pretitle text-info">KOLEKSI PILIHANMU</span>
+                            <span class="section-pretitle text-info" id="activePlaylistPretitle">KOLEKSI PILIHANMU</span>
                             <h2 class="section-main-title" id="activePlaylistTitle">Nama Koleksi</h2>
                             <div class="section-subtitle" id="activePlaylistDesc">Daftar lagu yang tersimpan di koleksi ini</div>
                         </div>
-                        <div class="d-flex gap-2">
+                        <div class="d-flex gap-2 flex-wrap">
+                            <button class="btn btn-sm btn-outline-info" id="btnShareActivePlaylist" data-id="0" data-name="">
+                                <i class="bi bi-share me-1"></i> Bagikan Playlist
+                            </button>
                             <button class="btn btn-sm btn-outline-danger" id="btnDeleteActivePlaylist" data-id="0" data-name="">
                                 <i class="bi bi-trash me-1"></i> Hapus Koleksi
                             </button>
                             <button class="btn btn-sm btn-outline-light" id="btnClosePlaylistView">
-                                <i class="bi bi-x-lg me-1"></i> Tutup Tampilan Koleksi
+                                <i class="bi bi-x-lg me-1"></i> Tutup
                             </button>
                         </div>
                     </div>
@@ -403,12 +429,21 @@ $topRecommendations = [
                                     data-duration="<?= $formattedDuration; ?>"
                                     data-img="<?= $coverImg; ?>"
                                     data-audio="<?= htmlspecialchars($liked['file_path']); ?>">
-                                    <button type="button" class="btn-add-playlist-card open-add-playlist"
-                                        data-song-id="<?= $liked['id_song']; ?>"
-                                        data-song-title="<?= htmlspecialchars($liked['title']); ?>"
-                                        title="Simpan ke Koleksi">
-                                        <i class="bi bi-plus-lg"></i>
-                                    </button>
+                                    <div class="card-action-group">
+                                        <button type="button" class="btn-share-card share-song-btn"
+                                            data-song-id="<?= $liked['id_song']; ?>"
+                                            data-song-title="<?= htmlspecialchars($liked['title']); ?>"
+                                            data-song-artist="<?= htmlspecialchars($liked['artist']); ?>"
+                                            title="Bagikan Lagu">
+                                            <i class="bi bi-share"></i>
+                                        </button>
+                                        <button type="button" class="btn-add-playlist-card open-add-playlist"
+                                            data-song-id="<?= $liked['id_song']; ?>"
+                                            data-song-title="<?= htmlspecialchars($liked['title']); ?>"
+                                            title="Simpan ke Koleksi">
+                                            <i class="bi bi-plus-lg"></i>
+                                        </button>
+                                    </div>
                                     <div class="track-img-wrapper">
                                         <img src="<?= $coverImg; ?>" alt="<?= htmlspecialchars($liked['title']); ?>" class="track-img">
                                         <div class="track-play-btn">
@@ -432,13 +467,13 @@ $topRecommendations = [
                     </div>
                 </section>
 
-                <!-- 4. Section: Semua Katalog Lagu (Seluruh 41 Lagu dari Database) -->
+                <!-- 4. Section: Semua Katalog Lagu -->
                 <section class="dashboard-section" id="semua-katalog">
                     <div class="section-header-row">
                         <div>
                             <span class="section-pretitle">KATALOG LENGKAP DATABASE</span>
                             <h2 class="section-main-title">Semua Lagu (<?= $totalSongsCount; ?> Trek)</h2>
-                            <div class="section-subtitle">Klik kartu untuk memutar audio, atau tekan tombol <strong>+</strong> di pojok kartu untuk memasukkan ke koleksi</div>
+                            <div class="section-subtitle">Klik kartu untuk memutar audio, ikon bagikan untuk berbagi tautan, atau tombol <strong>+</strong> untuk memasukkan ke koleksi</div>
                         </div>
                     </div>
 
@@ -455,13 +490,22 @@ $topRecommendations = [
                                 data-img="<?= $coverImg; ?>"
                                 data-audio="<?= htmlspecialchars($song['file_path']); ?>">
 
-                                <!-- Tombol Tambah ke Koleksi -->
-                                <button type="button" class="btn-add-playlist-card open-add-playlist"
-                                    data-song-id="<?= $song['id_song']; ?>"
-                                    data-song-title="<?= htmlspecialchars($song['title']); ?>"
-                                    title="Tambahkan ke Koleksi">
-                                    <i class="bi bi-plus-lg"></i>
-                                </button>
+                                <!-- Tombol Share & Tambah ke Koleksi -->
+                                <div class="card-action-group">
+                                    <button type="button" class="btn-share-card share-song-btn"
+                                        data-song-id="<?= $song['id_song']; ?>"
+                                        data-song-title="<?= htmlspecialchars($song['title']); ?>"
+                                        data-song-artist="<?= htmlspecialchars($song['artist']); ?>"
+                                        title="Bagikan Lagu">
+                                        <i class="bi bi-share"></i>
+                                    </button>
+                                    <button type="button" class="btn-add-playlist-card open-add-playlist"
+                                        data-song-id="<?= $song['id_song']; ?>"
+                                        data-song-title="<?= htmlspecialchars($song['title']); ?>"
+                                        title="Tambahkan ke Koleksi">
+                                        <i class="bi bi-plus-lg"></i>
+                                    </button>
+                                </div>
 
                                 <div class="track-img-wrapper">
                                     <img src="<?= $coverImg; ?>" alt="<?= htmlspecialchars($song['title']); ?>" class="track-img">
@@ -587,6 +631,7 @@ $topRecommendations = [
             </div>
 
             <div class="player-right">
+                <button class="control-btn" id="btnShareCurrentSong" title="Bagikan Lagu Ini"><i class="bi bi-share"></i></button>
                 <button class="control-btn" id="btnAddCurrentToPlaylist" title="Simpan Lagu Ini ke Koleksi"><i class="bi bi-folder-plus"></i></button>
                 <div class="volume-wrapper">
                     <button class="control-btn" id="btnVolume"><i class="bi bi-volume-up" id="volumeIcon"></i></button>
@@ -669,9 +714,46 @@ $topRecommendations = [
         </div>
     </div>
 
-    <!-- Simpan daftar ID lagu yang sudah disukai untuk sinkronisasi ikon hati -->
+    <!-- ==================== MODAL 3: BAGIKAN LAGU / PLAYLIST ==================== -->
+    <div class="modal fade" id="modalShare" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content text-white" style="background: #131c2e; border: 1px solid rgba(56, 189, 248, 0.35);">
+                <div class="modal-header border-secondary">
+                    <h5 class="modal-title" id="shareModalTitle"><i class="bi bi-share-fill text-info me-2"></i>Bagikan</h5>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="mb-2">
+                        <span class="badge bg-info text-dark fw-bold mb-1" id="shareItemTypeBadge">LAGU</span>
+                        <h5 class="text-white fw-bold mb-0" id="shareItemTitle">-</h5>
+                        <p class="small text-secondary mb-3" id="shareItemSubtitle">-</p>
+                    </div>
+
+                    <label class="form-label small text-secondary fw-bold">Tautan Berbagi Spotifake</label>
+                    <div class="input-group mb-3">
+                        <input type="text" id="shareLinkInput" class="form-control bg-dark text-info fw-bold border-secondary" readonly>
+                        <button class="btn btn-info text-dark fw-bold" type="button" id="btnCopyShareLink">
+                            <i class="bi bi-clipboard me-1"></i> Salin
+                        </button>
+                    </div>
+
+                    <div class="d-grid">
+                        <a href="#" target="_blank" id="btnShareWhatsApp" class="btn btn-outline-success fw-bold">
+                            <i class="bi bi-whatsapp me-2"></i> Bagikan ke WhatsApp
+                        </a>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Simpan daftar ID lagu disukai & parameter share -->
     <script>
         window.LIKED_SONG_IDS = <?= json_encode(array_map('intval', $likedSongIds)); ?>;
+        window.SHARE_PARAMS = {
+            songId: <?= $sharedSongId; ?>,
+            playlistId: <?= $sharedPlaylistId; ?>
+        };
     </script>
 
     <!-- Elemen Audio HTML5 Utama -->

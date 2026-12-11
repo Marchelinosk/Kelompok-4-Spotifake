@@ -1,5 +1,5 @@
 /**
- * Spotifake - Interactive User Player & Collection Script
+ * Spotifake - Interactive User Player, Collection & Share Script
  */
 
 document.addEventListener('DOMContentLoaded', () => {
@@ -66,6 +66,57 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     }
 
+    // ==================== FUNGSI MODAL SHARE LAGU & PLAYLIST ====================
+    function openShareModal(type, id, title, subtitle) {
+        const baseUrl = window.location.origin + window.location.pathname;
+        const shareUrl = type === 'song'
+            ? `${baseUrl}?share_song=${id}`
+            : `${baseUrl}?share_playlist=${id}`;
+
+        const badge = document.getElementById('shareItemTypeBadge');
+        const modalTitle = document.getElementById('shareModalTitle');
+        const itemTitle = document.getElementById('shareItemTitle');
+        const itemSub = document.getElementById('shareItemSubtitle');
+        const linkInput = document.getElementById('shareLinkInput');
+        const waBtn = document.getElementById('btnShareWhatsApp');
+
+        if (badge) badge.textContent = type === 'song' ? 'BAGIKAN LAGU' : 'BAGIKAN PLAYLIST';
+        if (modalTitle) {
+            modalTitle.innerHTML = type === 'song'
+                ? '<i class="bi bi-share-fill text-info me-2"></i>Bagikan Lagu'
+                : '<i class="bi bi-share-fill text-info me-2"></i>Bagikan Playlist';
+        }
+        if (itemTitle) itemTitle.textContent = title;
+        if (itemSub) itemSub.textContent = subtitle;
+        if (linkInput) linkInput.value = shareUrl;
+
+        const shareText = type === 'song'
+            ? `Dengarkan lagu "${title}" (${subtitle}) di Spotifake: ${shareUrl}`
+            : `Cek playlist "${title}" di Spotifake: ${shareUrl}`;
+
+        if (waBtn) {
+            waBtn.href = `https://wa.me/?text=${encodeURIComponent(shareText)}`;
+        }
+
+        const modal = new bootstrap.Modal(document.getElementById('modalShare'));
+        modal.show();
+    }
+
+    // Salin tautan share ke clipboard
+    document.getElementById('btnCopyShareLink')?.addEventListener('click', async () => {
+        const linkInput = document.getElementById('shareLinkInput');
+        if (!linkInput || !linkInput.value) return;
+
+        try {
+            await navigator.clipboard.writeText(linkInput.value);
+            showToast('Tautan berhasil disalin ke clipboard! 📋');
+        } catch (err) {
+            linkInput.select();
+            document.execCommand('copy');
+            showToast('Tautan berhasil disalin! 📋');
+        }
+    });
+
     // Play specific track
     function playTrack(songId, title, artist, imgUrl, audioUrl, index = -1) {
         if (!audioPlayer || !audioUrl) {
@@ -99,9 +150,23 @@ document.addEventListener('DOMContentLoaded', () => {
             });
     }
 
-    // Delegasi Klik Global (Tombol '+', Hapus Lagu dari Playlist, & Kartu Lagu)
+    // Delegasi Klik Global
     document.addEventListener('click', async (e) => {
-        // 1. Jika klik tombol '+' Tambah ke Koleksi di pojok kartu
+        // 1. Klik tombol Share pada kartu lagu
+        const shareSongBtn = e.target.closest('.share-song-btn');
+        if (shareSongBtn) {
+            e.preventDefault();
+            e.stopPropagation();
+            openShareModal(
+                'song',
+                shareSongBtn.getAttribute('data-song-id'),
+                shareSongBtn.getAttribute('data-song-title'),
+                shareSongBtn.getAttribute('data-song-artist')
+            );
+            return;
+        }
+
+        // 2. Klik tombol '+' Tambah ke Koleksi di pojok kartu
         const addPlaylistBtn = e.target.closest('.open-add-playlist');
         if (addPlaylistBtn) {
             e.preventDefault();
@@ -115,7 +180,7 @@ document.addEventListener('DOMContentLoaded', () => {
             return;
         }
 
-        // 2. Jika klik tombol '×' Hapus Lagu Tertentu dari dalam Koleksi
+        // 3. Klik tombol '×' Hapus Lagu Tertentu dari dalam Koleksi
         const removeBtn = e.target.closest('.remove-from-playlist-btn');
         if (removeBtn) {
             e.preventDefault();
@@ -154,7 +219,7 @@ document.addEventListener('DOMContentLoaded', () => {
             return;
         }
 
-        // 3. Jika klik Kartu Lagu / Tombol Play
+        // 4. Klik Kartu Lagu / Tombol Play
         const trigger = e.target.closest('.play-trigger');
         if (trigger) {
             e.preventDefault();
@@ -169,6 +234,41 @@ document.addEventListener('DOMContentLoaded', () => {
                 idx
             );
         }
+    });
+
+    // Tombol Share Lagu yang Sedang Diputar di Bottom Player
+    document.getElementById('btnShareCurrentSong')?.addEventListener('click', () => {
+        if (!currentSongId) {
+            showToast('Putar lagu terlebih dahulu untuk membagikannya.');
+            return;
+        }
+        openShareModal(
+            'song',
+            currentSongId,
+            currentTitle?.textContent || 'Lagu Spotifake',
+            currentArtist?.textContent || 'Artis Spotifake'
+        );
+    });
+
+    // Tombol Share Playlist di Sidebar & Header Detail Koleksi
+    document.querySelectorAll('.share-playlist-btn').forEach(btn => {
+        btn.addEventListener('click', (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            openShareModal(
+                'playlist',
+                btn.getAttribute('data-id'),
+                btn.getAttribute('data-name'),
+                'Playlist Kurasi Pengguna Spotifake'
+            );
+        });
+    });
+
+    document.getElementById('btnShareActivePlaylist')?.addEventListener('click', function () {
+        const plId = this.getAttribute('data-id');
+        const plName = this.getAttribute('data-name');
+        if (!plId || plId === '0') return;
+        openShareModal('playlist', plId, plName, 'Playlist Kurasi Pengguna Spotifake');
     });
 
     // Tombol Simpan Lagu yang Sedang Diputar di Bottom Player ke Koleksi
@@ -221,12 +321,21 @@ document.addEventListener('DOMContentLoaded', () => {
                                      data-artist="${artist}" 
                                      data-img="${cover}"
                                      data-audio="${audio}">
-                                    <button type="button" class="btn-add-playlist-card open-add-playlist" 
-                                            data-song-id="${currentSongId}" 
-                                            data-song-title="${title}"
-                                            title="Simpan ke Koleksi">
-                                        <i class="bi bi-plus-lg"></i>
-                                    </button>
+                                    <div class="card-action-group">
+                                        <button type="button" class="btn-share-card share-song-btn" 
+                                                data-song-id="${currentSongId}" 
+                                                data-song-title="${title}"
+                                                data-song-artist="${artist}"
+                                                title="Bagikan Lagu">
+                                            <i class="bi bi-share"></i>
+                                        </button>
+                                        <button type="button" class="btn-add-playlist-card open-add-playlist" 
+                                                data-song-id="${currentSongId}" 
+                                                data-song-title="${title}"
+                                                title="Simpan ke Koleksi">
+                                            <i class="bi bi-plus-lg"></i>
+                                        </button>
+                                    </div>
                                     <div class="track-img-wrapper">
                                         <img src="${cover}" alt="${title}" class="track-img">
                                         <div class="track-play-btn"><i class="bi bi-play-fill"></i></div>
@@ -328,14 +437,20 @@ document.addEventListener('DOMContentLoaded', () => {
 
             const section = document.getElementById('detail-koleksi');
             const grid = document.getElementById('activePlaylistGrid');
+            document.getElementById('activePlaylistPretitle').textContent = 'KOLEKSI PILIHANMU';
             document.getElementById('activePlaylistTitle').textContent = `Koleksi: ${plName}`;
             document.getElementById('activePlaylistDesc').textContent = plDesc || 'Daftar lagu tersimpan dalam koleksi ini';
 
-            // Simpan ID & Nama koleksi aktif ke tombol Hapus Koleksi di header detail
             const delActiveBtn = document.getElementById('btnDeleteActivePlaylist');
+            const shareActiveBtn = document.getElementById('btnShareActivePlaylist');
             if (delActiveBtn) {
+                delActiveBtn.classList.remove('d-none');
                 delActiveBtn.setAttribute('data-id', plId);
                 delActiveBtn.setAttribute('data-name', plName);
+            }
+            if (shareActiveBtn) {
+                shareActiveBtn.setAttribute('data-id', plId);
+                shareActiveBtn.setAttribute('data-name', plName);
             }
 
             section.classList.remove('d-none');
@@ -355,13 +470,22 @@ document.addEventListener('DOMContentLoaded', () => {
                              data-artist="${song.artist}" 
                              data-img="${defaultCover}"
                              data-audio="${song.file_path}">
-                            <button type="button" class="btn-add-playlist-card text-danger remove-from-playlist-btn" 
-                                    data-playlist-id="${plId}" 
-                                    data-song-id="${song.id_song}" 
-                                    data-song-title="${song.title}"
-                                    title="Hapus Lagu dari Koleksi">
-                                <i class="bi bi-x-lg"></i>
-                            </button>
+                            <div class="card-action-group">
+                                <button type="button" class="btn-share-card share-song-btn" 
+                                        data-song-id="${song.id_song}" 
+                                        data-song-title="${song.title}"
+                                        data-song-artist="${song.artist}"
+                                        title="Bagikan Lagu">
+                                    <i class="bi bi-share"></i>
+                                </button>
+                                <button type="button" class="btn-add-playlist-card text-danger remove-from-playlist-btn" 
+                                        data-playlist-id="${plId}" 
+                                        data-song-id="${song.id_song}" 
+                                        data-song-title="${song.title}"
+                                        title="Hapus Lagu dari Koleksi">
+                                    <i class="bi bi-x-lg"></i>
+                                </button>
+                            </div>
                             <div class="track-img-wrapper">
                                 <img src="${defaultCover}" alt="${song.title}" class="track-img">
                                 <div class="track-play-btn"><i class="bi bi-play-fill"></i></div>
@@ -432,6 +556,117 @@ document.addEventListener('DOMContentLoaded', () => {
     document.getElementById('btnDeleteActivePlaylist')?.addEventListener('click', function () {
         handleDeletePlaylist(this.getAttribute('data-id'), this.getAttribute('data-name'));
     });
+
+    // ==================== AUTO-LOAD ITEM DARI LINK SHARE ====================
+    async function handleIncomingShare() {
+        const params = window.SHARE_PARAMS || {};
+
+        // 1. Jika dibuka via tautan ?share_song=ID
+        if (params.songId > 0) {
+            const targetCard = document.querySelector(`#semua-katalog .track-card[data-id="${params.songId}"]`);
+            if (targetCard) {
+                targetCard.classList.add('shared-highlight');
+                targetCard.scrollIntoView({ behavior: 'smooth', block: 'center' });
+
+                const title = targetCard.getAttribute('data-track');
+                const artist = targetCard.getAttribute('data-artist');
+                const img = targetCard.getAttribute('data-img');
+                const audio = targetCard.getAttribute('data-audio');
+
+                currentSongId = params.songId;
+                if (currentTitle) currentTitle.textContent = title;
+                if (currentArtist) currentArtist.textContent = artist;
+                if (currentCover && img) currentCover.src = img;
+                if (audioPlayer && audio) audioPlayer.src = audio;
+                if (btnLike) btnLike.setAttribute('data-song-id', currentSongId);
+                syncLikeButtonUI(currentSongId);
+
+                showToast(`Lagu dibagikan: "${title}" — Klik Play untuk memutar 🎵`);
+            }
+        }
+
+        // 2. Jika dibuka via tautan ?share_playlist=ID
+        if (params.playlistId > 0) {
+            try {
+                const res = await fetch(`api_koleksi.php?action=get_shared_playlist&id_playlist=${params.playlistId}`);
+                const data = await res.json();
+
+                if (data.status === 'success') {
+                    const pl = data.playlist;
+                    const section = document.getElementById('detail-koleksi');
+                    const grid = document.getElementById('activePlaylistGrid');
+
+                    document.getElementById('activePlaylistPretitle').textContent = `PLAYLIST DIBAGIKAN OLEH ${pl.creator_name.toUpperCase()}`;
+                    document.getElementById('activePlaylistTitle').textContent = `Playlist: ${pl.playlist_name}`;
+                    document.getElementById('activePlaylistDesc').textContent = pl.description || `Dibuat oleh ${pl.creator_name}`;
+
+                    const delActiveBtn = document.getElementById('btnDeleteActivePlaylist');
+                    const shareActiveBtn = document.getElementById('btnShareActivePlaylist');
+                    if (delActiveBtn) {
+                        if (data.is_owner) {
+                            delActiveBtn.classList.remove('d-none');
+                            delActiveBtn.setAttribute('data-id', pl.id_playlist);
+                            delActiveBtn.setAttribute('data-name', pl.playlist_name);
+                        } else {
+                            delActiveBtn.classList.add('d-none');
+                        }
+                    }
+                    if (shareActiveBtn) {
+                        shareActiveBtn.setAttribute('data-id', pl.id_playlist);
+                        shareActiveBtn.setAttribute('data-name', pl.playlist_name);
+                    }
+
+                    section.classList.remove('d-none');
+
+                    if (data.songs.length > 0) {
+                        const defaultCover = "https://images.unsplash.com/photo-1518709268805-4e9042af9f23?q=80&w=400&auto=format&fit=crop";
+                        grid.innerHTML = data.songs.map(song => `
+                            <div class="track-card play-trigger" 
+                                 data-id="${song.id_song}"
+                                 data-track="${song.title}" 
+                                 data-artist="${song.artist}" 
+                                 data-img="${defaultCover}"
+                                 data-audio="${song.file_path}">
+                                <div class="card-action-group">
+                                    <button type="button" class="btn-share-card share-song-btn" 
+                                            data-song-id="${song.id_song}" 
+                                            data-song-title="${song.title}"
+                                            data-song-artist="${song.artist}"
+                                            title="Bagikan Lagu">
+                                        <i class="bi bi-share"></i>
+                                    </button>
+                                    <button type="button" class="btn-add-playlist-card open-add-playlist" 
+                                            data-song-id="${song.id_song}" 
+                                            data-song-title="${song.title}"
+                                            title="Simpan ke Koleksi Saya">
+                                        <i class="bi bi-plus-lg"></i>
+                                    </button>
+                                </div>
+                                <div class="track-img-wrapper">
+                                    <img src="${defaultCover}" alt="${song.title}" class="track-img">
+                                    <div class="track-play-btn"><i class="bi bi-play-fill"></i></div>
+                                </div>
+                                <div class="track-card-title">${song.title}</div>
+                                <div class="track-card-artist">${song.artist}</div>
+                                <div class="track-card-meta"><span>${song.genre || 'Music'}</span></div>
+                            </div>
+                        `).join('');
+                    } else {
+                        grid.innerHTML = '<p class="text-secondary">Playlist yang dibagikan ini belum memiliki lagu.</p>';
+                    }
+
+                    section.scrollIntoView({ behavior: 'smooth' });
+                    showToast(`Membuka playlist dibagikan: "${pl.playlist_name}" 🎧`);
+                } else {
+                    showToast(data.message);
+                }
+            } catch (err) {
+                showToast('Gagal memuat playlist yang dibagikan.');
+            }
+        }
+    }
+
+    handleIncomingShare();
 
     // ==================== KONTROL AUDIO PLAYER ====================
     if (audioPlayer) {

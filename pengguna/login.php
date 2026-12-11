@@ -2,14 +2,18 @@
 session_start();
 require_once '../config/database.php';
 
-// Jika sudah login, langsung arahkan ke dashboard
+// Jika sudah login, arahkan sesuai role
 if (isset($_SESSION['user_id'])) {
-    header("Location: dashboard-pengguna.php");
+    if (($_SESSION['role'] ?? 'user') === 'admin') {
+        header("Location: ../admin/dashboard-admin.php");
+    } else {
+        header("Location: dashboard-pengguna.php");
+    }
     exit;
 }
 
 if ($_SERVER["REQUEST_METHOD"] == "POST") {
-    $email = $_POST['email'];
+    $email = trim($_POST['email']);
     $password = $_POST['password'];
 
     $stmt = $pdo->prepare("SELECT * FROM users WHERE email = ?");
@@ -17,12 +21,16 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
     $user = $stmt->fetch();
 
     if ($user && password_verify($password, $user['password'])) {
-        // Set session menggunakan kolom id_user dari database barumu
+        // Set session menggunakan kolom id_user dari database
         $_SESSION['user_id'] = $user['id_user'];
         $_SESSION['username'] = $user['username'];
-        $_SESSION['role'] = $user['role']; // Disimpan untuk pengecekan akses admin/user nanti
+        $_SESSION['role'] = $user['role'];
 
-        header("Location: dashboard-pengguna.php");
+        if ($user['role'] === 'admin') {
+            header("Location: ../admin/dashboard-admin.php");
+        } else {
+            header("Location: dashboard-pengguna.php");
+        }
         exit;
     } else {
         $error = "Email atau password salah!";

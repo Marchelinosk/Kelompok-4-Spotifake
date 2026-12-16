@@ -803,11 +803,6 @@ document.addEventListener('DOMContentLoaded', () => {
             }
         });
     }
-
-    navSearchTrigger?.addEventListener('click', (e) => {
-        e.preventDefault();
-        searchInput?.focus();
-    });
 });
 
 function showToast(message) {

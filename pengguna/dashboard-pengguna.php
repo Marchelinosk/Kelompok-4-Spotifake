@@ -204,12 +204,6 @@ $topRecommendations = [
                     </a>
                 </li>
                 <li>
-                    <a href="#cari" class="nav-link-custom" id="navSearchTrigger">
-                        <i class="bi bi-search"></i>
-                        <span>Cari</span>
-                    </a>
-                </li>
-                <li>
                     <a href="#koleksi-disukai" class="nav-link-custom">
                         <i class="bi bi-heart-fill text-danger"></i>
                         <span>Lagu Disukai (<span id="sidebarLikedCount"><?= count($dbLikedSongs); ?></span>)</span>

@@ -257,6 +257,14 @@ $topRecommendations = [
                         <span>Buat Playlist</span>
                     </a>
                 </li>
+                <?php if (($_SESSION['role'] ?? 'user') === 'admin'): ?>
+                    <li>
+                        <a href="../admin/dashboard-admin.php" class="nav-link-custom" style="color: #d8b4fe;">
+                            <i class="bi bi-shield-lock-fill" style="color: #a855f7;"></i>
+                            <span>Kembali ke Admin</span>
+                        </a>
+                    </li>
+                <?php endif; ?>
             </ul>
 
             <!-- Playlist / Koleksi Pengguna dari Database -->
@@ -328,6 +336,9 @@ $topRecommendations = [
                         </div>
                         <ul class="dropdown-menu dropdown-menu-dark dropdown-menu-end shadow" style="background-color: #1a1a1a; border: 1px solid #333;">
                             <li><a class="dropdown-item text-white" href="profil.php"><i class="bi bi-person me-2"></i>Profil Saya</a></li>
+                            <?php if (($_SESSION['role'] ?? 'user') === 'admin'): ?>
+                                <li><a class="dropdown-item" style="color: #d8b4fe;" href="../admin/dashboard-admin.php"><i class="bi bi-shield-lock-fill me-2"></i>Kembali ke Dashboard Admin</a></li>
+                            <?php endif; ?>
                             <li>
                                 <hr class="dropdown-divider border-secondary">
                             </li>

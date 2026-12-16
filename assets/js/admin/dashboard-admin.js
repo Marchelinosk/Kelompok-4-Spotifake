@@ -28,7 +28,7 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     }
 
-    // Pencarian real-time untuk tabel lagu dan pengguna
+    // Pencarian real-time untuk tabel lagu dan pengguna + shortcut Ctrl+K / Cmd+K
     const searchInput = document.getElementById('adminSearchInput');
     if (searchInput) {
         searchInput.addEventListener('input', (e) => {
@@ -37,7 +37,22 @@ document.addEventListener('DOMContentLoaded', () => {
                 row.style.display = row.textContent.toLowerCase().includes(q) ? '' : 'none';
             });
         });
+
+        document.addEventListener('keydown', (e) => {
+            if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+                e.preventDefault();
+                searchInput.focus();
+            }
+        });
     }
+
+    // Active state pada navigasi sidebar admin
+    document.querySelectorAll('.admin-nav-link').forEach((link) => {
+        link.addEventListener('click', () => {
+            document.querySelectorAll('.admin-nav-link').forEach((l) => l.classList.remove('active'));
+            link.classList.add('active');
+        });
+    });
 
     // Tombol Tambah Lagu
     document.getElementById('btnOpenAddSong')?.addEventListener('click', () => {

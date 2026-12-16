@@ -49,56 +49,62 @@ $users = $pdo->query("SELECT id_user, username, email, role, created_at FROM use
 
         <!-- ==================== SIDEBAR ADMIN ==================== -->
         <aside class="sidebar" style="padding-bottom: 1.5rem;">
-            <a href="dashboard-admin.php" class="sidebar-brand">
+            <a href="dashboard-admin.php" class="brand-wrapper">
                 <div class="brand-icon">
                     <i class="bi bi-shield-lock-fill"></i>
                 </div>
-                <span class="brand-text">Spotifake</span>
+                <span class="brand-name">Spotifake</span>
             </a>
 
-            <div class="nav-section-title">Panel Admin</div>
-            <ul class="nav-menu">
+            <div class="sidebar-heading">PANEL ADMIN</div>
+            <ul class="sidebar-nav">
                 <li>
-                    <a href="#ringkasan" class="nav-link-custom active">
-                        <i class="bi bi-speedometer2"></i> Ringkasan
+                    <a href="#ringkasan" class="nav-link-custom admin-nav-link active">
+                        <i class="bi bi-speedometer2"></i>
+                        <span>Ringkasan</span>
                     </a>
                 </li>
                 <li>
-                    <a href="#kelola-lagu" class="nav-link-custom">
-                        <i class="bi bi-music-note-list"></i> Kelola Lagu
+                    <a href="#kelola-lagu" class="nav-link-custom admin-nav-link">
+                        <i class="bi bi-music-note-list"></i>
+                        <span>Kelola Lagu</span>
                     </a>
                 </li>
                 <li>
-                    <a href="#kelola-pengguna" class="nav-link-custom">
-                        <i class="bi bi-people-fill"></i> Kelola Pengguna
+                    <a href="#kelola-pengguna" class="nav-link-custom admin-nav-link">
+                        <i class="bi bi-people-fill"></i>
+                        <span>Kelola Pengguna</span>
                     </a>
                 </li>
             </ul>
 
-            <div class="nav-section-title mt-3">Navigasi</div>
-            <ul class="nav-menu">
+            <div class="sidebar-heading mt-3">NAVIGASI</div>
+            <ul class="sidebar-nav">
                 <li>
                     <a href="../pengguna/dashboard-pengguna.php" class="nav-link-custom">
-                        <i class="bi bi-headphones"></i> Mode Pendengar
+                        <i class="bi bi-headphones"></i>
+                        <span>Mode Pendengar</span>
                     </a>
                 </li>
                 <li>
                     <a href="../pengguna/logout.php" class="nav-link-custom text-danger">
-                        <i class="bi bi-box-arrow-right"></i> Keluar
+                        <i class="bi bi-box-arrow-right"></i>
+                        <span>Keluar</span>
                     </a>
                 </li>
             </ul>
         </aside>
 
         <!-- ==================== MAIN AREA ==================== -->
-        <div class="main-wrapper" style="display: flex; flex-direction: column; flex: 1; min-width: 0;">
+        <div class="main-wrapper">
 
             <!-- Topbar -->
             <header class="topbar">
                 <div class="topbar-left">
-                    <div class="search-wrapper">
+                    <div class="topbar-search">
                         <i class="bi bi-search search-icon"></i>
-                        <input type="text" id="adminSearchInput" placeholder="Cari lagu, artis, atau pengguna...">
+                        <input type="text" id="adminSearchInput" placeholder="Cari lagu, artis, genre, atau pengguna...">
+                        <span class="shortcut-badge">⌘K</span>
                     </div>
                 </div>
 
@@ -191,9 +197,9 @@ $users = $pdo->query("SELECT id_user, username, email, role, created_at FROM use
                                     <?php foreach ($songs as $s): ?>
                                         <tr class="admin-searchable-row">
                                             <td>#<?= (int)$s['id_song']; ?></td>
-                                            <td class="fw-semibold text-white"><?= htmlspecialchars($s['title']); ?></td>
-                                            <td><?= htmlspecialchars($s['artist']); ?></td>
-                                            <td><?= htmlspecialchars($s['album'] ?: '-'); ?></td>
+                                            <td class="fw-semibold text-white col-wrap"><?= htmlspecialchars($s['title']); ?></td>
+                                            <td class="col-wrap"><?= htmlspecialchars($s['artist']); ?></td>
+                                            <td class="col-wrap"><?= htmlspecialchars($s['album'] ?: '-'); ?></td>
                                             <td><?= htmlspecialchars($s['genre'] ?: '-'); ?></td>
                                             <td><?= gmdate('i:s', (int)$s['duration']); ?></td>
                                             <td>

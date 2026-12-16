@@ -6,6 +6,18 @@
   flex: 1;
   overflow-y: auto;
   padding: 1.5rem 2rem 3rem;
+  scroll-behavior: smooth;
+}
+
+.admin-table td,
+.admin-table th {
+  white-space: nowrap;
+}
+
+.admin-table td.col-wrap {
+  white-space: normal;
+  min-width: 140px;
+  max-width: 240px;
 }
 
 .admin-stats-grid {

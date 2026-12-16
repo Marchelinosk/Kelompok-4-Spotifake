@@ -758,44 +758,113 @@ document.addEventListener('DOMContentLoaded', () => {
     });
 
     // Pencarian Real-time
-    // Pencarian Real-time + Pesan Lagu Tidak Ditemukan
-    if (searchInput) {
-        searchInput.addEventListener('input', (e) => {
-            const rawValue = e.target.value;
+    // ==================== PENCARIAN INSTAN ALA SPOTIFY (DROPDOWN) ====================
+    const searchDropdownPanel = document.getElementById('searchDropdownPanel');
+    const topbarSearchWrapper = document.getElementById('topbarSearchWrapper');
+
+    if (searchInput && searchDropdownPanel) {
+        // Kumpulkan data unik seluruh lagu dari katalog utama
+        function getCatalogTracks() {
+            const cards = document.querySelectorAll('#semua-katalog .track-card');
+            return Array.from(cards).map(card => ({
+                id: card.getAttribute('data-id'),
+                title: card.getAttribute('data-track') || '',
+                artist: card.getAttribute('data-artist') || '',
+                duration: card.getAttribute('data-duration') || '00:30',
+                img: card.getAttribute('data-img') || '',
+                audio: card.getAttribute('data-audio') || '',
+                genre: card.querySelector('.track-card-meta span:last-child')?.textContent || 'Music'
+            }));
+        }
+
+        function renderSearchDropdown(rawValue) {
             const query = rawValue.toLowerCase().trim();
-            const contentBody = document.querySelector('.content-body');
-            let totalVisible = 0;
 
-            document.querySelectorAll('.track-card, .quick-card').forEach(card => {
-                const match = card.textContent.toLowerCase().includes(query);
-                card.style.display = match ? '' : 'none';
-                if (match) totalVisible++;
-            });
+            if (query === '') {
+                searchDropdownPanel.classList.add('d-none');
+                searchDropdownPanel.innerHTML = '';
+                return;
+            }
 
-            let emptyBox = document.getElementById('globalEmptySearchBox');
+            const tracks = getCatalogTracks();
+            const matches = tracks.filter(t =>
+                t.title.toLowerCase().includes(query) ||
+                t.artist.toLowerCase().includes(query) ||
+                t.genre.toLowerCase().includes(query)
+            );
 
-            if (query !== '' && totalVisible === 0) {
-                if (!emptyBox && contentBody) {
-                    emptyBox = document.createElement('div');
-                    emptyBox.id = 'globalEmptySearchBox';
-                    emptyBox.style.cssText = 'background: rgba(19, 28, 46, 0.95); border: 1px solid rgba(56, 189, 248, 0.4); border-radius: 16px; padding: 3rem 1.5rem; text-align: center; margin-bottom: 1.5rem;';
-                    contentBody.insertBefore(emptyBox, contentBody.firstChild);
-                }
+            searchDropdownPanel.classList.remove('d-none');
 
-                if (emptyBox) {
-                    const safeKeyword = rawValue.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-                    emptyBox.innerHTML = `
-                        <i class="bi bi-search text-info" style="font-size: 2.5rem; display: block; margin-bottom: 0.75rem;"></i>
-                        <h4 class="text-white fw-bold mb-1">Lagu tidak ditemukan</h4>
-                        <p class="text-secondary mb-0">Tidak ada lagu, artis, atau genre yang cocok dengan "<strong class="text-info">${safeKeyword}</strong>".</p>
-                    `;
-                    contentBody.scrollTop = 0;
-                }
-            } else if (emptyBox) {
-                emptyBox.remove();
+            if (matches.length === 0) {
+                const safeKeyword = rawValue.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+                searchDropdownPanel.innerHTML = `
+                    <div class="text-center py-4 px-3">
+                        <i class="bi bi-search text-info fs-4 d-block mb-2"></i>
+                        <div class="text-white fw-bold small">Lagu tidak ditemukan</div>
+                        <div class="text-secondary" style="font-size: 0.78rem;">Tidak ada hasil untuk "${safeKeyword}"</div>
+                    </div>
+                `;
+                return;
+            }
+
+            searchDropdownPanel.innerHTML = `
+                <div class="px-2 py-1 text-secondary fw-bold" style="font-size: 0.72rem; letter-spacing: 0.5px;">
+                    HASIL PENCARIAN (${matches.length})
+                </div>
+                ${matches.map(song => `
+                    <div class="search-dropdown-item"
+                         data-id="${song.id}"
+                         data-track="${song.title}"
+                         data-artist="${song.artist}"
+                         data-img="${song.img}"
+                         data-audio="${song.audio}">
+                        <img src="${song.img}" alt="${song.title}" class="search-dropdown-cover">
+                        <div class="flex-grow-1 overflow-hidden">
+                            <div class="text-white fw-semibold text-truncate" style="font-size: 0.9rem;">${song.title}</div>
+                            <div class="text-secondary text-truncate" style="font-size: 0.78rem;">${song.artist} &bull; ${song.genre}</div>
+                        </div>
+                        <span class="text-secondary small me-1">${song.duration}</span>
+                        <i class="bi bi-play-circle-fill text-info fs-5"></i>
+                    </div>
+                `).join('')}
+            `;
+        }
+
+        // Ketik untuk menampilkan dropdown
+        searchInput.addEventListener('input', (e) => {
+            renderSearchDropdown(e.target.value);
+        });
+
+        // Klik salah satu lagu di dropdown -> langsung putar lagu
+        searchDropdownPanel.addEventListener('click', (e) => {
+            const item = e.target.closest('.search-dropdown-item');
+            if (!item) return;
+
+            playTrack(
+                item.getAttribute('data-id'),
+                item.getAttribute('data-track'),
+                item.getAttribute('data-artist'),
+                item.getAttribute('data-img'),
+                item.getAttribute('data-audio')
+            );
+            searchDropdownPanel.classList.add('d-none');
+        });
+
+        // Munculkan kembali dropdown saat kotak search diklik jika sudah ada teks
+        searchInput.addEventListener('focus', () => {
+            if (searchInput.value.trim() !== '') {
+                renderSearchDropdown(searchInput.value);
             }
         });
 
+        // Tutup dropdown otomatis jika klik di luar area pencarian
+        document.addEventListener('click', (e) => {
+            if (topbarSearchWrapper && !topbarSearchWrapper.contains(e.target)) {
+                searchDropdownPanel.classList.add('d-none');
+            }
+        });
+
+        // Shortcut Ctrl+K / Cmd+K
         document.addEventListener('keydown', (e) => {
             if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
                 e.preventDefault();

@@ -136,6 +136,48 @@ $topRecommendations = [
     <link rel="stylesheet" href="../assets/css/pengguna/dashboard-pengguna.css">
 
     <style>
+        .topbar-search {
+            position: relative;
+        }
+
+        .search-dropdown-panel {
+            position: absolute;
+            top: calc(100% + 10px);
+            left: 0;
+            width: 100%;
+            min-width: 340px;
+            max-height: 380px;
+            overflow-y: auto;
+            background: #131c2e;
+            border: 1px solid rgba(56, 189, 248, 0.35);
+            border-radius: 16px;
+            box-shadow: 0 18px 40px rgba(0, 0, 0, 0.75);
+            z-index: 1050;
+            padding: 8px;
+        }
+
+        .search-dropdown-item {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 8px 10px;
+            border-radius: 10px;
+            cursor: pointer;
+            transition: background 0.15s ease;
+        }
+
+        .search-dropdown-item:hover {
+            background: rgba(56, 189, 248, 0.15);
+        }
+
+        .search-dropdown-cover {
+            width: 42px;
+            height: 42px;
+            border-radius: 8px;
+            object-fit: cover;
+            flex-shrink: 0;
+        }
+
         .track-card {
             position: relative;
         }
@@ -267,10 +309,13 @@ $topRecommendations = [
                         <button class="nav-arrow-btn" onclick="history.forward()" title="Maju"><i class="bi bi-chevron-right"></i></button>
                     </div>
 
-                    <div class="topbar-search">
+                    <div class="topbar-search" id="topbarSearchWrapper">
                         <i class="bi bi-search search-icon"></i>
-                        <input type="text" id="searchInput" placeholder="Cari dari <?= $totalSongsCount; ?> lagu, artis, atau genre...">
+                        <input type="text" id="searchInput" autocomplete="off" placeholder="Cari dari <?= $totalSongsCount; ?> lagu, artis, atau genre...">
                         <span class="shortcut-badge">⌘K</span>
+
+                        <!-- Dropdown Hasil Pencarian Instan ala Spotify -->
+                        <div id="searchDropdownPanel" class="search-dropdown-panel d-none"></div>
                     </div>
                 </div>
 

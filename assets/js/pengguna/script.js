@@ -758,12 +758,42 @@ document.addEventListener('DOMContentLoaded', () => {
     });
 
     // Pencarian Real-time
+    // Pencarian Real-time + Pesan Lagu Tidak Ditemukan
     if (searchInput) {
         searchInput.addEventListener('input', (e) => {
-            const query = e.target.value.toLowerCase().trim();
+            const rawValue = e.target.value;
+            const query = rawValue.toLowerCase().trim();
+            const contentBody = document.querySelector('.content-body');
+            let totalVisible = 0;
+
             document.querySelectorAll('.track-card, .quick-card').forEach(card => {
-                card.style.display = card.textContent.toLowerCase().includes(query) ? '' : 'none';
+                const match = card.textContent.toLowerCase().includes(query);
+                card.style.display = match ? '' : 'none';
+                if (match) totalVisible++;
             });
+
+            let emptyBox = document.getElementById('globalEmptySearchBox');
+
+            if (query !== '' && totalVisible === 0) {
+                if (!emptyBox && contentBody) {
+                    emptyBox = document.createElement('div');
+                    emptyBox.id = 'globalEmptySearchBox';
+                    emptyBox.style.cssText = 'background: rgba(19, 28, 46, 0.95); border: 1px solid rgba(56, 189, 248, 0.4); border-radius: 16px; padding: 3rem 1.5rem; text-align: center; margin-bottom: 1.5rem;';
+                    contentBody.insertBefore(emptyBox, contentBody.firstChild);
+                }
+
+                if (emptyBox) {
+                    const safeKeyword = rawValue.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+                    emptyBox.innerHTML = `
+                        <i class="bi bi-search text-info" style="font-size: 2.5rem; display: block; margin-bottom: 0.75rem;"></i>
+                        <h4 class="text-white fw-bold mb-1">Lagu tidak ditemukan</h4>
+                        <p class="text-secondary mb-0">Tidak ada lagu, artis, atau genre yang cocok dengan "<strong class="text-info">${safeKeyword}</strong>".</p>
+                    `;
+                    contentBody.scrollTop = 0;
+                }
+            } else if (emptyBox) {
+                emptyBox.remove();
+            }
         });
 
         document.addEventListener('keydown', (e) => {
